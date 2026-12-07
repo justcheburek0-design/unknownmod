@@ -4,6 +4,7 @@ import com.unknownmod.command.UnknownCommand;
 import com.unknownmod.command.PlayersCommand;
 import com.unknownmod.config.ConfigManager;
 import com.unknownmod.event.PlayerDeathHandler;
+import com.unknownmod.event.GameEventService;
 import com.unknownmod.state.ServerContextHolder;
 import com.unknownmod.state.RevelationManager;
 import com.unknownmod.util.AppearanceSyncManager;
@@ -27,6 +28,7 @@ public class UnknownMod implements ModInitializer {
         ConfigManager.load();
         ChunkWorldgenManager.load();
         PlayerDeathHandler.register();
+        GameEventService.register();
         RevelationManager.register();
         AppearanceSyncManager.register();
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {

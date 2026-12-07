@@ -1,6 +1,7 @@
 package com.unknownmod.event;
 
 import com.unknownmod.state.GhostStateManager;
+import com.unknownmod.event.GameEventService;
 import com.unknownmod.state.IdentityStore;
 import com.unknownmod.state.ServerContextHolder;
 import com.unknownmod.util.DebugMessenger;
@@ -124,6 +125,8 @@ public class PlayerDeathHandler {
 
         DebugMessenger.debug(server, "Renamed weapon kill detected for " + victim.getName().getString() + "; applying ghost state.");
         GhostStateManager.makeGhost(server, victim);
+        GameEventService.death(server, victim.getName().getString(), directParticipant != null ? directParticipant.getName().getString() : participation.playerName());
+        GameEventService.ghost(server, victim.getName().getString());
         summonCosmeticLightning(victim);
     }
 

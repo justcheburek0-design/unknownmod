@@ -7,6 +7,7 @@ import com.unknownmod.util.DebugMessenger;
 import com.unknownmod.util.MessageFormatter;
 import com.unknownmod.util.ProfileApplier;
 import com.unknownmod.util.RevealGlowManager;
+import com.unknownmod.event.GameEventService;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -385,6 +386,7 @@ public final class RevelationManager {
         broadcast(server, MessageFormatter.format(config.revelation.messages.revealTitle));
         broadcast(server, MessageFormatter.format(config.revelation.messages.revealSubtitle, "player", target.getName().getString()));
         broadcast(server, MessageFormatter.format(config.revelation.messages.revealChat, "player", target.getName().getString()));
+        GameEventService.revealStarted(server, target.getName().getString());
         DebugMessenger.debug(server, "Reveal started for " + target.getName().getString() + ".");
         return true;
     }
@@ -463,6 +465,9 @@ public final class RevelationManager {
         broadcast(server, MessageFormatter.format(ConfigManager.getConfig().revelation.messages.cancelTitle));
         broadcast(server, MessageFormatter.format(ConfigManager.getConfig().revelation.messages.cancelSubtitle, "player", playerNamesText));
         broadcast(server, MessageFormatter.format(ConfigManager.getConfig().revelation.messages.cancelChat, "player", playerNamesText));
+        for (String playerName : playerNames) {
+            GameEventService.revealEnded(server, playerName);
+        }
         DebugMessenger.debug(server, "Reveal cancelled for " + playerNamesText + ".");
         return true;
     }

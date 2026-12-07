@@ -29,6 +29,10 @@ public class UnknownConfig {
         public String weaponEliminated = "<dark_red>☠</dark_red> <red>%player%</red> <white>выбыл из игры из-за <red>%killer%</red>!</white>";
         public String joined = "<yellow>%player%</yellow> вошёл в игру";
         public String left = "<yellow>%player%</yellow> покинул игру";
+        public String revealStarted = "<red>%player%</red> раскрыт: охота началась!";
+        public String revealEnded = "<yellow>Раскрытие игрока %player% завершено.</yellow>";
+        public String death = "<red>%player%</red> погиб от руки <red>%killer%</red>.";
+        public String ghost = "<gray>%player% стал призраком.</gray>";
     }
 
     @ConfigSerializable
