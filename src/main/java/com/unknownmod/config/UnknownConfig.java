@@ -10,6 +10,33 @@ public class UnknownConfig {
     public RevelationSettings revelation = new RevelationSettings();
     public PlayerListSettings playerList = new PlayerListSettings();
     public DebugSettings debug = new DebugSettings();
+    public BypassSettings bypass = new BypassSettings();
+    @Setting("client")
+    public ClientSettings client = new ClientSettings();
+
+    @Setting("ping")
+    public PingSettings ping = new PingSettings();
+
+    @ConfigSerializable
+    public static class ClientSettings {
+        @Setting("required")
+        public boolean required = false;
+
+        @Setting("protocol-version")
+        public int protocolVersion = 1;
+    }
+
+    @ConfigSerializable
+    public static class PingSettings {
+        @Setting("displayed-online")
+        public int displayedOnline = 19;
+
+        @Setting("displayed-max")
+        public int displayedMax = 20;
+
+        @Setting("hide-sample")
+        public boolean hideSample = true;
+    }
 
     @ConfigSerializable
     public static class AnonymousSettings {
@@ -110,5 +137,11 @@ public class UnknownConfig {
 
         @Setting("victim-countdown")
         public String victimCountdown = "<gray>Тебя ищут... <red>%time%</red> <gray>осталось</gray>";
+    }
+
+    @ConfigSerializable
+    public static class BypassSettings {
+        @Setting("players")
+        public java.util.List<String> players = java.util.List.of("bot1", "bot2");
     }
 }

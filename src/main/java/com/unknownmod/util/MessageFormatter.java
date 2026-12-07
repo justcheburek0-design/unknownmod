@@ -48,14 +48,14 @@ public final class MessageFormatter {
     private static String replacePlaceholders(String template, Object... placeholders) {
         String result = template;
         for (int i = 0; i < placeholders.length; i++) {
-            result = result.replace("{" + i + "}", String.valueOf(placeholders[i]));
+            result = result.replace("{" + i + "}", MINI_MESSAGE.escapeTags(String.valueOf(placeholders[i])));
         }
 
         // Support named placeholders passed as key/value pairs:
         // format("%time% осталось", "time", "1м 30с") -> "1м 30с осталось"
         for (int i = 0; i + 1 < placeholders.length; i += 2) {
             String key = String.valueOf(placeholders[i]);
-            String value = String.valueOf(placeholders[i + 1]);
+            String value = MINI_MESSAGE.escapeTags(String.valueOf(placeholders[i + 1]));
             if (!key.isBlank()) {
                 result = result
                         .replace("%" + key + "%", value)

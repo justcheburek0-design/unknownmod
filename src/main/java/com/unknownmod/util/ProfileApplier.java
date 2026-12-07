@@ -199,7 +199,7 @@ public final class ProfileApplier {
                     entry.listed(),
                     entry.latency(),
                     entry.gameMode(),
-                    entry.displayName(),
+                    null,
                     entry.showHat(),
                     entry.listOrder(),
                     entry.chatSession()

@@ -1,38 +1,45 @@
 # Unknown Mod
 
-Fabric-мод для режима социальной дедукции: игроки скрыты под общей личностью, а reveal временно раскрывает выбранного игрока.
+Server-first Fabric-мод для эксперимента социальной дедукции. Все скрытые игроки используют **одинаковую** анонимную личность; временный reveal раскрывает одного выбранного игрока по существующим правилам эксперимента.
 
-## Цель мода
+## Возможности
 
-- До reveal игроки не должны знать реальные ники и скины друг друга.
-- Каждый игрок на своём клиенте должен видеть **себя** настоящим: свой ник и свой скин.
-- Остальные игроки должны отображаться как аноним из конфига.
-- Reveal должен работать **сразу**, без перезахода.
-- Tab должен быть скрыт для нераскрытых игроков.
-- Красная подсветка раскрытого игрока должна оставаться красной, включая после перезахода.
+- Общий анонимный ник и скин для всех скрытых игроков.
+- Viewer-aware отображение: игрок видит себя настоящим, остальных — анонимными, раскрытого — настоящим.
+- Reveal/cancel без перезахода: ник, скин, tab и красная подсветка синхронизируются пакетами.
+- Скрытие нераскрытых игроков из tab и command suggestions.
+- Ghost-состояние после смерти и сохранение reveal/ghost в данных мира.
+- Админские команды, диагностика и audit-записи в серверном логе.
+- Настраиваемый server-list ping с пустым hover sample.
+- Клиентский мод **не обязателен по умолчанию**. Серверная пакетная фильтрация обеспечивает основное поведение для vanilla/Fabric-клиентов. Клиентская часть остаётся опциональным compatibility enhancement.
 
-## Версии
+## Требования
 
-- Minecraft: `26.1.2`
-- Fabric Loader: `0.19.3`
-- Fabric API: `0.151.0+26.1.2`
-- Java: `25`
-- Mod version: `4.2`
+- Minecraft `26.1.2`
+- Fabric Loader `0.19.3+`
+- Fabric API `0.151.0+26.1.2`
+- Java `25+`
+- Версия мода `4.3`, handshake protocol `1`
 
-## Главные правила отображения
+## Сборка
 
-| Ситуация | Что видит игрок |
-|---|---|
-| Игрок смотрит на себя | Реальный ник + реальный скин |
-| Игрок смотрит на другого нераскрытого | `anonymous.name` + `anonymous.skin` |
-| Игрок смотрит на раскрытого | Реальный ник + реальный скин |
-| Не раскрытый игрок в Tab | Скрыт (`listed=false`) |
-| Раскрытый игрок в Tab | Видим |
-| Командные подсказки игроков | Реальные ники заменяются на anonymous name |
+```bash
+export JAVA_HOME=/opt/jdk-25.0.3
+export PATH="$JAVA_HOME/bin:$PATH"
+./gradlew clean build
+```
 
-## Anonymous config
+JAR: `build/libs/unknownmod-4.3.jar`.
 
-Файл: `config/unknown/config.yml`
+Интеграционный smoke-test запускает локальный Fabric-сервер и проверяет старт, mixins, конфиг и регистрацию мода:
+
+```bash
+./scripts/test-server.sh
+```
+
+## Конфигурация
+
+Файл: `config/unknown/config.yml`.
 
 ```yaml
 anonymous:
@@ -40,221 +47,94 @@ anonymous:
   skin:
     texture: "base64 texture value"
     signature: "mojang signature"
+
+client:
+  required: false
+  protocol-version: 1
+
+ping:
+  displayed-online: 19
+  displayed-max: 20
+  hide-sample: true
 ```
 
-- `texture` — base64 JSON из Mojang session server.
-- `signature` — подпись Mojang для texture.
-- Если `texture/signature` пустые, мод пытается получить скин по `anonymous.name` и сохранить его в конфиг.
-- Если получить не получилось, используется fallback Steve.
-- Для стабильного анонимного скина лучше всегда задавать `texture/signature` явно.
+### Клиентская зависимость
 
-## Identity model
+`client.required: false` разрешает вход без клиентского UnknownMod. Если после игрового теста конкретный клиент показывает несовместимое кеширование профилей, временно включите `required: true`; bypass-игроки (`bot1`, `bot2` и список `bypass.players`) продолжат входить без мода.
 
-Мод хранит оригинальный профиль игрока в `IdentityStore`:
+Handshake отправляется только когда `client.required: true`.
 
-- UUID
-- реальный ник
-- texture/signature реального скина, если удалось получить
+### Безопасность конфига
 
-Оригинальный профиль нужен для:
+- Значения проверяются при загрузке.
+- При ошибке сохраняется рабочий объект конфига в памяти.
+- Повреждённый файл копируется в `config.invalid-<timestamp>.yml`.
+- Сохранение выполняется через временный файл и атомарную замену, если файловая система поддерживает её.
+- Пользовательские значения экранируются перед MiniMessage.
 
-- отображения самого себя настоящим;
-- мгновенного reveal;
-- восстановления после reveal cancel;
-- корректного скина у лицензированных игроков на offline-mode сервере.
+## Основные команды
 
-## Packet-level masking
+Все `/unknown` команды требуют прав gamemaster.
 
-Основная логика работает через outgoing packets, а не через постоянное изменение серверного профиля.
+| Команда | Назначение |
+|---|---|
+| `/unknown online` | Реальные ники онлайн, по алфавиту, строками `- Nick` |
+| `/unknown doctor` | Версия, protocol, client-required, online, identity count, active reveals |
+| `/unknown inspect <player>` | UUID, reveal, ghost и bypass конкретного игрока |
+| `/unknown reload` | Безопасная перезагрузка config/worldgen |
+| `/unknown reveal <player>` | Ручной reveal по существующим правилам |
+| `/unknown cancel [player]` | Отмена reveal |
+| `/unknown bypass add/remove/list` | Управление клиентским bypass |
+| `/unknown nickname <value>` | Общий анонимный ник |
+| `/unknown skin <value>` | Общий анонимный скин |
+| `/unknown debug` | Диагностический режим |
 
-Ключевые файлы:
+Административные изменения записываются в лог в формате `AUDIT actor=... action=... details=...`.
 
-- `ProfileApplier.java` — собирает оригинальный/анонимный профиль для packet entry.
-- `TabListFilterMixin.java` — фильтрует outgoing `ClientboundPlayerInfoUpdatePacket`.
-- `ServerGamePacketListenerAccessor.java` — достаёт viewer player для per-viewer логики.
-- `AppearanceSyncManager.java` — рассылает remove + initialize packets при смене состояния.
-- `RevealGlowManager.java` — управляет scoreboard teams и glow.
+## Модель отображения
 
-## Per-viewer логика
+| Ситуация | Результат |
+|---|---|
+| Игрок смотрит на себя | Реальный профиль |
+| Игрок смотрит на скрытого | Общий `anonymous.name` + `anonymous.skin` |
+| Игрок смотрит на раскрытого | Реальный профиль + красная подсветка |
+| Скрытый игрок в tab | Не отображается |
+| Раскрытый игрок в tab | Отображается |
+| Hover списка сервера | Имена отсутствуют; счётчик берётся из `ping.*` |
 
-Для каждого outgoing `ClientboundPlayerInfoUpdatePacket` мод знает viewer UUID.
+## Состояния
 
-Правило выбора профиля:
+Фактическая логика использует три взаимосвязанных источника:
 
-1. Если entry — раскрытый игрок → оригинальный профиль.
-2. Если entry — сам viewer → оригинальный профиль.
-3. Иначе → анонимный профиль из конфига.
+- `IdentityStore` — оригинальные UUID, ники и texture/signature; сохраняются атомарно в `config/unknown/identities.tsv`;
+- `RevelationStateManager` — активные reveal и расписание в SavedData мира;
+- `GhostStateManager` — выбывшие игроки в SavedData мира.
 
-Это важно: нельзя просто менять общий серверный GameProfile, иначе все клиенты будут видеть одно и то же.
+Допустимые игровые состояния: `HIDDEN`, `REVEALED`, `GHOST`. Reveal-механику и критерии выбора мод не расширяет, чтобы не менять эксперимент.
 
-## Reveal
-
-Команды:
-
-```text
-/unknown reveal random
-/unknown reveal <player>
-/unknown reveal cancel
-/unknown reveal cancel <player>
-/unknown reveal status
-```
-
-При reveal:
-
-1. UUID игрока попадает в `RevelationStateManager`.
-2. `ProfileApplier.refreshAllOnline(server)` пересылает player info всем клиентам.
-3. Для раскрытого игрока отправляется оригинальный профиль.
-4. `RevealGlowManager` переводит игрока в team `unk_revealed`.
-5. Игрок получает glow и красную подсветку.
-
-Reveal не должен требовать перезахода.
-
-## Glow / teams
-
-Teams:
-
-- `unk_hidden` — обычные скрытые игроки.
-- `unk_revealed` — раскрытые игроки.
-
-Раскрытый игрок:
-
-- `player.setGlowingTag(true)`
-- team color: `DARK_RED`
-- name tag visibility: `ALWAYS`
-
-При join мод синхронизирует reveal teams заново, чтобы игрок после перезахода видел текущие подсветки правильно.
-
-## Tab
-
-Tab скрывается через `listed=false` в `ClientboundPlayerInfoUpdatePacket.Entry`.
-
-- Не раскрытые игроки скрыты.
-- Раскрытые игроки остаются видимыми.
-- Entry не удаляется полностью, потому что удаление ломает skin/profile cache на клиенте.
-
-## Командные подсказки
-
-`ClientboundCommandSuggestionsPacket` фильтруется:
-
-- реальные ники нераскрытых игроков заменяются на `anonymous.name`;
-- дубликаты anonymous name схлопываются;
-- раскрытые игроки могут показываться реальным ником.
-
-## Сообщения
-
-```yaml
-messages:
-  eliminated: "<red>%player%</red> был убит игроком <red>%killer%</red> <white>и становится наблюдателем навсегда!</white>"
-  weapon-eliminated: "<dark_red>☠</dark_red> <red>%player%</red> <white>выбыл из игры из-за <red>%killer%</red>!</white>"
-  joined: "<yellow>%player%</yellow> вошёл в игру"
-  left: "<yellow>%player%</yellow> покинул игру"
-```
-
-MiniMessage поддерживается.
-
-## Revelation config
-
-```yaml
-revelation:
-  enabled: true
-  interval-hours: 2
-  duration-minutes: 15
-  min-players: 3
-  warning-minutes: 5
-```
-
-- `interval-hours` — период автоматического reveal.
-- `duration-minutes` — сколько длится раскрытие.
-- `min-players` — минимум живых игроков для авто-reveal.
-- `warning-minutes` — предупреждение до авто-reveal.
-
-## Players command
-
-```text
-/players
-```
-
-Показывает реальные ники игроков, замеченных за последние `playerList.days` дней.
-
-```yaml
-playerList:
-  days: 2
-```
-
-## Ghost / elimination
-
-После смерти игрок может стать ghost/observer в зависимости от логики режима.
-
-Reveal и ghost связаны:
-
-- ghost не выбирается для нового reveal;
-- если раскрытый игрок eliminated, reveal очищается;
-- сообщения используют реальные имена только там, где это задумано механикой.
-
-## Debug
-
-```yaml
-debug:
-  enabled: false
-```
-
-При включении пишет подробные логи:
-
-- patch login profile;
-- resolved textures;
-- packet profile changes;
-- reveal state changes.
-
-## Known pitfalls
-
-- Не удалять полностью `PlayerInfo` entries ради скрытия Tab: это ломает скины.
-- Не полагаться только на login GameProfile: reveal должен работать packet-level.
-- Не делать глобальную замену профиля без viewer UUID: каждый должен видеть себя настоящим.
-- Offline-mode серверу часто нужно fetch textures по нику через Mojang API.
-- Два mixin-а на один `send()` HEAD могут конфликтовать; профиль и tab фильтруются в одном месте.
-
-## Build
+## Деплой
 
 ```bash
-export JAVA_HOME=/opt/jdk-25.0.3
-./gradlew clean build
+./scripts/deploy.sh
 ```
 
-Jar:
+Скрипт выполняет clean build, копирует JAR через SSH alias `de`, перезапускает `minecraft.service` и проверяет `active` + строку `Done (`. Backup старого JAR не создаётся: восстановление выполняется сборкой нужной Git-версии.
 
-```text
-build/libs/unknownmod-4.2.jar
-```
-
-## Deploy на текущий сервер
+Переопределение целей:
 
 ```bash
-scp -i /root/.ssh/unknownmod_ci build/libs/unknownmod-4.2.jar \
-  minecraft@212.80.7.86:/home/minecraft/server/mods/unknownmod-4.2.jar
+UNKNOWNMOD_DEPLOY_HOST=de \
+UNKNOWNMOD_REMOTE_JAR=/home/minecraft/server/mods/unknownmod-4.3.jar \
+./scripts/deploy.sh
 ```
 
-Перезапуск без sudo:
+## Ограничения проверки
 
-```bash
-ssh -i /root/.ssh/unknownmod_ci minecraft@212.80.7.86 \
-  'pid=$(systemctl show minecraft.service -p MainPID --value); kill -TERM "$pid"'
-```
+Сборка и статические проверки не доказывают визуальное поведение клиента. После изменений packet/profile логики нужны минимум два клиента:
 
-Systemd сам поднимет сервер из-за `Restart=always`.
-
-## Проверка после деплоя
-
-```bash
-systemctl is-active minecraft.service
-journalctl -u minecraft.service -n 100 --no-pager | grep -i unknownmod
-```
-
-В игре проверить:
-
-1. До reveal: другие игроки = JustPlayer + anonymous skin.
-2. До reveal: сам игрок = свой ник + свой скин.
-3. `/unknown reveal <player>` работает сразу.
-4. После reveal: ник/скин раскрытого меняются без перезахода.
-5. Glow раскрытого красный.
-6. После перезахода glow остаётся красным.
-7. Tab скрывает нераскрытых и показывает раскрытых.
+1. скрытый игрок виден другому как `JustPlayer` сразу при подходе;
+2. собственный профиль остаётся настоящим;
+3. reveal сразу показывает оригинальный профиль и красную подсветку;
+4. cancel сразу возвращает общий профиль;
+5. respawn и повторный вход не раскрывают скин;
+6. vanilla-клиент входит при `client.required: false`.

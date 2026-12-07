@@ -6,12 +6,14 @@
   "mixins": [
     "PlayerManagerMixin",
     "PlayerManagerAccessor",
+    "ChunkMapAccessor",
     "ServerLoginNetworkHandlerMixin",
     "ServerPlayNetworkHandlerMixin",
     "GameProfileAccessor",
     "PlayerListS2CPacketAccessor",
     "TabListFilterMixin",
-    "server.ServerGamePacketListenerAccessor"
+    "server.ServerGamePacketListenerAccessor",
+    "MinecraftServerMixin"
   ],
   "client": [
     "client.AbstractClientPlayerEntityMixin",

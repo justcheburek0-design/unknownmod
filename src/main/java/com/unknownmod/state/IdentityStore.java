@@ -14,10 +14,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Base64;
+import net.fabricmc.loader.api.FabricLoader;
+import com.unknownmod.UnknownMod;
 
 public final class IdentityStore {
     private static final int MAX_STORED_PROFILES = 500;
     private static final ConcurrentMap<UUID, GameProfile> ORIGINAL_PROFILES = new ConcurrentHashMap<>();
+    private static final Path STORE_PATH = FabricLoader.getInstance().getConfigDir().resolve("unknown/identities.tsv");
 
     private IdentityStore() {
     }
@@ -34,7 +42,9 @@ public final class IdentityStore {
             ORIGINAL_PROFILES.keySet().stream().findFirst().ifPresent(ORIGINAL_PROFILES::remove);
         }
 
-        ORIGINAL_PROFILES.putIfAbsent(profile.id(), copy(profile));
+        if (ORIGINAL_PROFILES.putIfAbsent(profile.id(), copy(profile)) == null) {
+            save();
+        }
     }
 
     public static void forget(UUID uuid) {
@@ -88,6 +98,71 @@ public final class IdentityStore {
         }
 
         return names;
+    }
+
+    public static int size() {
+        return ORIGINAL_PROFILES.size();
+    }
+
+    public static synchronized void load() {
+        if (!Files.exists(STORE_PATH)) {
+            save();
+            return;
+        }
+        try {
+            for (String line : Files.readAllLines(STORE_PATH, StandardCharsets.UTF_8)) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] fields = line.split("\\t", -1);
+                if (fields.length < 2) continue;
+                UUID uuid = UUID.fromString(fields[0]);
+                String name = decode(fields[1]);
+                Multimap<String, Property> storedProperties = HashMultimap.create();
+                if (fields.length >= 4 && !fields[2].isEmpty()) {
+                    String value = decode(fields[2]);
+                    String signature = fields[3].isEmpty() ? null : decode(fields[3]);
+                    storedProperties.put("textures", signature == null
+                            ? new Property("textures", value)
+                            : new Property("textures", value, signature));
+                }
+                ORIGINAL_PROFILES.put(uuid, new GameProfile(uuid, name, new PropertyMap(storedProperties)));
+            }
+            UnknownMod.LOGGER.info("Loaded {} persistent identities", ORIGINAL_PROFILES.size());
+        } catch (Exception e) {
+            UnknownMod.LOGGER.error("Failed to load persistent identities from " + STORE_PATH, e);
+        }
+    }
+
+    public static synchronized void save() {
+        try {
+            Files.createDirectories(STORE_PATH.getParent());
+            Path temp = STORE_PATH.resolveSibling(STORE_PATH.getFileName() + ".tmp");
+            List<String> lines = new ArrayList<>();
+            lines.add("# uuid\\tname(base64)\\ttexture(base64)\\tsignature(base64)");
+            ORIGINAL_PROFILES.values().stream()
+                    .sorted(java.util.Comparator.comparing(profile -> profile.id().toString()))
+                    .forEach(profile -> {
+                        Property texture = profile.properties().get("textures").stream().findFirst().orElse(null);
+                        lines.add(profile.id() + "\t" + encode(profile.name()) + "\t"
+                                + (texture == null ? "" : encode(texture.value())) + "\t"
+                                + (texture == null || texture.signature() == null ? "" : encode(texture.signature())));
+                    });
+            Files.write(temp, lines, StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, STORE_PATH, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(temp, STORE_PATH, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception e) {
+            UnknownMod.LOGGER.error("Failed to save persistent identities to " + STORE_PATH, e);
+        }
+    }
+
+    private static String encode(String value) {
+        return Base64.getEncoder().encodeToString((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String decode(String value) {
+        return new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
     }
 
     private static GameProfile copy(GameProfile profile) {
