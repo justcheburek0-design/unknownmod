@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.unknownmod.util.DebugMessenger;
 import com.unknownmod.util.ProfileApplier;
+import com.unknownmod.util.AppearanceSyncManager;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -72,6 +73,8 @@ public class GhostStateManager extends SavedData {
         if (player.gameMode() != GameType.SPECTATOR) {
             player.setGameMode(GameType.SPECTATOR);
         }
+        // Queue a delayed sync to overwrite any vanilla packet that leaked real textures
+        AppearanceSyncManager.queuePlayerInfoSync(player);
         ProfileApplier.refreshPlayer(server, player);
         DebugMessenger.debug(server, "Player set to ghost: " + player.getName().getString() + ".");
         return true;

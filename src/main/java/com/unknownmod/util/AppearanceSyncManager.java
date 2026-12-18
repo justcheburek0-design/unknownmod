@@ -1,6 +1,7 @@
 package com.unknownmod.util;
 
 import com.unknownmod.mixin.PlayerManagerAccessor;
+import com.unknownmod.mixin.ChunkMapAccessor;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
@@ -99,8 +100,18 @@ public final class AppearanceSyncManager {
                 .map(ServerPlayer::getUUID)
                 .toList();
 
+        // Vanilla caches PlayerInfo inside an already-created player entity. Re-track
+        // changed entities around the profile replacement so name and skin are rebuilt.
+        for (ServerPlayer player : players) {
+            ChunkMapAccessor chunkMap = (ChunkMapAccessor) player.level().getChunkSource().chunkMap;
+            chunkMap.unknownmod$removeEntity(player);
+        }
         server.getPlayerList().broadcastAll(new ClientboundPlayerInfoRemovePacket(uuids));
         server.getPlayerList().broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(players));
+        for (ServerPlayer player : players) {
+            ChunkMapAccessor chunkMap = (ChunkMapAccessor) player.level().getChunkSource().chunkMap;
+            chunkMap.unknownmod$addEntity(player);
+        }
     }
 
     private static void onServerTick(MinecraftServer server) {

@@ -378,14 +378,14 @@ public final class RevelationManager {
         target.setCustomName(net.minecraft.network.chat.Component.literal(originalName).withStyle(net.minecraft.ChatFormatting.RED));
 
         long now = System.currentTimeMillis();
-        state.setActiveReveal(target.getUUID(), target.getName().getString(), now + durationMillis(config));
+        state.setActiveReveal(target.getUUID(), originalName, now + durationMillis(config));
         ProfileApplier.refreshAllOnline(server);
         queueViewerSyncAll(server);
 
         broadcast(server, MessageFormatter.format(config.revelation.messages.revealTitle));
-        broadcast(server, MessageFormatter.format(config.revelation.messages.revealSubtitle, "player", target.getName().getString()));
-        broadcast(server, MessageFormatter.format(config.revelation.messages.revealChat, "player", target.getName().getString()));
-        DebugMessenger.debug(server, "Reveal started for " + target.getName().getString() + ".");
+        broadcast(server, MessageFormatter.format(config.revelation.messages.revealSubtitle, "player", originalName));
+        broadcast(server, MessageFormatter.format(config.revelation.messages.revealChat, "player", originalName));
+        DebugMessenger.debug(server, "Reveal started for " + originalName + ".");
         return true;
     }
 

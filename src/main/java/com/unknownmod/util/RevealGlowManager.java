@@ -95,6 +95,15 @@ public final class RevealGlowManager {
         PlayerTeam currentTeam = scoreboard.getPlayersTeam(scoreHolder);
         if (currentTeam != null && currentTeam != targetTeam) {
             scoreboard.removePlayerFromTeam(scoreHolder, currentTeam);
+            if (server != null) {
+                server.getPlayerList().broadcastAll(
+                        ClientboundSetPlayerTeamPacket.createPlayerPacket(
+                                currentTeam,
+                                scoreHolder,
+                                ClientboundSetPlayerTeamPacket.Action.REMOVE
+                        )
+                );
+            }
         }
         if (currentTeam != targetTeam) {
             scoreboard.addPlayerToTeam(scoreHolder, targetTeam);
@@ -109,9 +118,11 @@ public final class RevealGlowManager {
         PlayerTeam team = scoreboard.getPlayerTeam(name);
         if (team == null) {
             team = scoreboard.addPlayerTeam(name);
-            team.setNameTagVisibility(nameTagVisibility);
-            team.setColor(color);
         }
+        // Always enforce correct properties — stale teams from previous sessions
+        // may have wrong visibility/color, causing all players to appear revealed.
+        team.setNameTagVisibility(nameTagVisibility);
+        team.setColor(color);
         return team;
     }
 
