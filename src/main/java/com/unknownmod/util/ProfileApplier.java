@@ -21,10 +21,11 @@ import java.util.UUID;
 
 public final class ProfileApplier {
     private static final String LOG_PREFIX = "[profile]";
-    // Built-in fallback texture for classic Steve. Unsigned, but valid for client-side skin lookup.
-    private static final Property FALLBACK_STEVE_TEXTURE = new Property(
+    // Signed JustPlayer skin without cape for offline fallback.
+    private static final Property FALLBACK_TEXTURE = new Property(
             "textures",
-            "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMWE0YWY3MTg0NTVkNGFhYjUyOGU3YTYxZjg2ZmEyNWU2YTNiMThlNjNmNTQ4MWM3NzEzNzNiZTJlZjEzIn19fQ=="
+            "ewogICJ0aW1lc3RhbXAiIDogMTc5NzU5MDU2NDU5NCwKICAicHJvZmlsZUlkIiA6ICJlNjM3NjYwYTAyODI0MzY3YmYyZmM2NGU1NzkwYzgyNCIsCiAgInByb2ZpbGVOYW1lIiA6ICJKdXN0cGxheWVyIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlL2YzYWI3ODRjMDdiMzg5NWIzYzhjNTA5ZTQ2MTk0NTc4ZDhkZGEyNjk5YjM0YjgyMDg5NTg2OWYwOWZiYTAxNjEiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ==",
+            "rbXhC0lK6YYDc6ahwyd7MVXyTj1KNU9kqUtic/51B4/qXiwaTmf4J0/AfqZnm8I8+RepyeKkcf4hdO5+tVct2s7sibKw43H8bOzQF27TgrZW9/IIq/I0CudQ2ksGK2SIWRnPrHyoVvPBv7qReRhqCYC1T7xozv9oAZ/KtOa+B0CtI2Fbo8rCC1NcE71N957kfemP4FnvGSHP0SFDhlfqDybYOphnIbBKByIssO/9UF/HXPBXH5AC+Z4b6ZIEi+Cm31K3IRxVRCzB98gh7PtpOfUc+1xL9KPQKHNdX1vCyddHsykdwXiYwicRgDrKH+GJqOOI+k+ggv7eGF+tbA2PV8Pd+1T49XV3GQ37BIrRNa5a+d00D1a0IUHICoLMnsw3aCAZNc0prYInLNviecZOdRtFqK7VqY/NnpbHwmHznCigDToSfugKCjNbi6H8Ko4rVcY4tWkBtcEBi01Z2AtnNTP/gJ5cQHj9VjT+OLfRLyov9kKFXwwBeOenbCRXN8gZAMcfXjIT/i+e5Q/brGfgLZgFcsG+cbGOZOljWz3ppIzgAcpoLDv8Zn/IUZmHrSF3klPS3oRJhNyZMmmONhUe1XR62TEkNREQqISXEVzh7skKYAn3eyjKrq6ZHHERsB2TKRvTgk4a7s7wBcOoYuD0PrGSalZEp0Aey9TOHDH/1Ng="
     );
     private ProfileApplier() {
     }
@@ -311,7 +312,7 @@ public final class ProfileApplier {
     public static Property resolveTextures(UnknownConfig config) {
         if (config.anonymous == null || config.anonymous.skin == null) {
             DebugMessenger.debug(null, LOG_PREFIX + " resolveTextures skipped: anonymous skin section missing.");
-            return FALLBACK_STEVE_TEXTURE;
+            return FALLBACK_TEXTURE;
         }
 
         UnknownConfig.SkinSettings skin = config.anonymous.skin;
@@ -334,9 +335,9 @@ public final class ProfileApplier {
             }
         }
 
-        DebugMessenger.debug(null, LOG_PREFIX + " resolveTextures using built-in fallback Steve texture; texturePresent=" + (skin.texture != null && !skin.texture.isBlank())
+        DebugMessenger.debug(null, LOG_PREFIX + " resolveTextures using built-in fallback anonymous texture; texturePresent=" + (skin.texture != null && !skin.texture.isBlank())
                 + ", signaturePresent=" + (skin.signature != null && !skin.signature.isBlank()) + ".");
-        return FALLBACK_STEVE_TEXTURE;
+        return FALLBACK_TEXTURE;
     }
 
     private static String describeProfileTextures(GameProfile profile) {

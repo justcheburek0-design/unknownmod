@@ -38,6 +38,9 @@ public abstract class PlayerManagerMixin {
         // IdentityStore.remember(player.getGameProfile()); // REMOVED: player уже анонимный!
 
         ServerContextHolder.setServer(server);
+        if (com.unknownmod.state.GhostStateManager.getServerState(server).isGhost(uuid)) {
+            com.unknownmod.state.GhostStateManager.makeGhost(server, player);
+        }
 
         // Record join in history (silently, no broadcast)
         java.util.Optional<String> originalNameOpt = IdentityStore.getOriginalName(uuid);

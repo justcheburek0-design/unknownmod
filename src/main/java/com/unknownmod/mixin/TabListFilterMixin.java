@@ -5,7 +5,7 @@ import com.unknownmod.config.UnknownConfig;
 import com.unknownmod.mixin.server.ServerGamePacketListenerAccessor;
 import com.unknownmod.state.RevelationManager;
 import com.unknownmod.util.ProfileApplier;
-import io.netty.channel.ChannelFutureListener;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
@@ -19,8 +19,6 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -43,35 +41,20 @@ public abstract class TabListFilterMixin {
     @Final
     protected MinecraftServer server;
 
-    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"), cancellable = true)
-    private void unknownmod$filterTabList(Packet<?> packet, CallbackInfo ci) {
-        handleOutgoingPacket(packet, null, ci);
-    }
-
-    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V", at = @At("HEAD"), cancellable = true)
-    private void unknownmod$filterTabListWithListener(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
-        handleOutgoingPacket(packet, listener, ci);
-    }
-
-    private void handleOutgoingPacket(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
-        UUID viewerUuid = getViewerUuid();
-        Packet<?> filteredPacket = filterPacket(packet, viewerUuid);
-
-        if (filteredPacket != packet) {
-            if (listener != null) {
-                ((ServerCommonPacketListenerImpl) (Object) this).send(filteredPacket, listener);
-            } else {
-                ((ServerCommonPacketListenerImpl) (Object) this).send(filteredPacket);
-            }
-            ci.cancel();
-        }
+    // send(packet) delegates to this overload. Never mutate the shared broadcast packet.
+    @ModifyVariable(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
+            at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private Packet<?> unknownmod$forViewer(Packet<?> packet) {
+        return filterPacket(packet, getViewerUuid());
     }
 
     private Packet<?> filterPacket(Packet<?> packet, UUID viewerUuid) {
-        if (packet instanceof ClientboundPlayerInfoUpdatePacket playerInfoPacket) {
+        if (packet instanceof ClientboundPlayerInfoUpdatePacket original) {
+            var playerInfoPacket = new ClientboundPlayerInfoUpdatePacket(original.actions().clone(), List.of());
+            ((PlayerListS2CPacketAccessor) (Object) playerInfoPacket).setEntries(original.entries());
             ProfileApplier.anonymizePlayerInfoPacket(server, playerInfoPacket, ConfigManager.getConfig(), viewerUuid);
             hideNonRevealed(playerInfoPacket);
-            return packet;
+            return playerInfoPacket;
         }
 
         if (packet instanceof ClientboundCommandSuggestionsPacket suggestionsPacket) {

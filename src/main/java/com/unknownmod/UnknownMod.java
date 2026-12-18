@@ -20,6 +20,8 @@ import net.fabricmc.fabric.api.networking.v1.FriendlyByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerLoginNetworking;
 import net.minecraft.network.chat.Component;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import com.unknownmod.state.GhostStateManager;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +42,15 @@ public class UnknownMod implements ModInitializer {
         ConfigManager.load();
         IdentityStore.load();
         ChunkWorldgenManager.load();
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, player, type) -> {
+            player.sendSystemMessage(Component.literal("В NO NAME общаются голосом. Используй Voice Chat."), true);
+            return false;
+        });
+        ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((message, source, type) -> {
+            if (!(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return true;
+            player.sendSystemMessage(Component.literal("Личные сообщения отключены. Используй Voice Chat."), true);
+            return false;
+        });
         PlayerDeathHandler.register();
         RevelationManager.register();
         AppearanceSyncManager.register();
@@ -49,7 +60,11 @@ public class UnknownMod implements ModInitializer {
                 return;
             }
 
-            ProfileApplier.refreshPlayer(server, newPlayer);
+            if (GhostStateManager.getServerState(server).isGhost(newPlayer.getUUID())) {
+                GhostStateManager.makeGhost(server, newPlayer);
+            } else {
+                ProfileApplier.refreshPlayer(server, newPlayer);
+            }
         });
         ChunkOverrideGenerator.register();
 

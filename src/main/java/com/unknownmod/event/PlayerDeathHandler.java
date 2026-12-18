@@ -2,8 +2,11 @@ package com.unknownmod.event;
 
 import com.unknownmod.state.GhostStateManager;
 import com.unknownmod.state.IdentityStore;
+import com.unknownmod.state.RevelationManager;
+import com.unknownmod.state.RevelationStateManager;
+import com.unknownmod.config.ConfigManager;
+import net.minecraft.network.chat.Component;
 import com.unknownmod.state.ServerContextHolder;
-import com.unknownmod.util.DebugMessenger;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -63,13 +66,13 @@ public class PlayerDeathHandler {
         }
 
         ServerPlayer player = resolvePlayerParticipant(damageSource);
-        if (player == null) {
+        if (player == null || blocked || takenDamage <= 0 || player.getUUID().equals(victim.getUUID())) {
             return;
         }
 
         recentPlayerParticipation.put(victim.getUUID(), new PlayerParticipation(
                 player.getUUID(),
-                player.getName().getString(),
+                isRenamedWeaponKill(damageSource, victim),
                 System.currentTimeMillis()
         ));
     }
@@ -94,94 +97,41 @@ public class PlayerDeathHandler {
         }
 
         long now = System.currentTimeMillis();
-        PlayerParticipation participation = recentPlayerParticipation.get(victimUuid);
-        if (participation != null && (now - participation.timestamp()) > PLAYER_PARTICIPATION_WINDOW_MS) {
-            participation = null;
-        }
+        PlayerParticipation last = recentPlayerParticipation.remove(victimUuid);
+        if (GhostStateManager.getServerState(server).isGhost(victimUuid)) return;
+        var reveal = RevelationStateManager.getServerState(server).getActiveReveal(victimUuid);
+        boolean exposed = reveal.filter(entry -> !entry.isPaused() && entry.getRemainingMillis(now) > 0).isPresent();
+        boolean direct = directParticipant != null;
+        boolean recent = last != null && now - last.timestamp() <= PLAYER_PARTICIPATION_WINDOW_MS;
+        boolean named = direct ? isRenamedWeaponKill(damageSource, victim) : recent && last.named();
+        UUID attacker = direct ? directParticipant.getUUID() : recent ? last.playerUuid() : null;
+        if (!EliminationRules.eliminated(victimUuid, attacker, exposed, named)) return;
 
-        boolean playerInvolved = directParticipant != null || participation != null;
-        if (!playerInvolved) {
-            processedDeaths.remove(victimUuid);
-            return;
+        if (exposed) {
+            RevelationManager.eliminateReveal(server, victim, ConfigManager.getConfig().anonymous.name);
+        } else {
+            RevelationManager.clearRevealIfMatches(server, victimUuid);
         }
-
-        boolean renamedWeaponKill = false;
-        if (directParticipant != null) {
-            renamedWeaponKill = isRenamedWeaponKill(damageSource, directParticipant, victim);
-        }
-
-        if (!renamedWeaponKill && participation != null) {
-            ServerPlayer participatingPlayer = server.getPlayerList().getPlayer(participation.playerUuid());
-            if (participatingPlayer != null) {
-                renamedWeaponKill = isRenamedWeaponKill(damageSource, participatingPlayer, victim);
-            }
-        }
-
-        if (!renamedWeaponKill) {
-            processedDeaths.remove(victimUuid);
-            return;
-        }
-
-        DebugMessenger.debug(server, "Renamed weapon kill detected for " + victim.getName().getString() + "; applying ghost state.");
         GhostStateManager.makeGhost(server, victim);
         summonCosmeticLightning(victim);
+        victim.sendSystemMessage(Component.literal(exposed
+                ? "Охота окончена. Ты выбыл из эксперимента и теперь можешь только наблюдать."
+                : "Твоё имя угадали. Ты выбыл из эксперимента и теперь можешь только наблюдать."));
     }
 
     private static ServerPlayer resolvePlayerParticipant(DamageSource damageSource) {
-        Entity attacker = damageSource.getEntity();
-        if (attacker instanceof ServerPlayer killer) {
-            return killer;
-        }
-
-        Entity source = damageSource.getEntity();
-        if (source instanceof ServerPlayer killer) {
-            return killer;
-        }
-
-        return null;
+        return damageSource.getEntity() instanceof ServerPlayer player ? player : null;
     }
 
-    private static boolean isRenamedWeaponKill(DamageSource damageSource, ServerPlayer killer, ServerPlayer victim) {
+    private static boolean isRenamedWeaponKill(DamageSource damageSource, ServerPlayer victim) {
         ItemStack weapon = damageSource.getWeaponItem();
-        if ((weapon == null || weapon.isEmpty()) && killer != null) {
-            weapon = killer.getMainHandItem();
-        }
-
         if (weapon == null || weapon.isEmpty() || !weapon.has(DataComponents.CUSTOM_NAME)) {
             return false;
         }
 
-        String weaponName = normalizeKillName(weapon.getHoverName().getString());
-        String victimName = normalizeKillName(getOriginalPlayerName(victim));
-        return !weaponName.isEmpty() && !victimName.isEmpty() && weaponName.equalsIgnoreCase(victimName);
-    }
-
-    private static String getOriginalPlayerName(ServerPlayer player) {
-        if (player == null) {
-            return "";
-        }
-
-        return IdentityStore.get(player.getUUID())
-                .map(profile -> profile.name())
-                .filter(name -> name != null && !name.isBlank())
-                .orElseGet(() -> player.getGameProfile().name() == null ? "" : player.getGameProfile().name());
-    }
-
-    private static String normalizeKillName(String value) {
-        if (value == null) {
-            return "";
-        }
-
-        String normalized = value.trim();
-        if (normalized.length() >= 2) {
-            char first = normalized.charAt(0);
-            char last = normalized.charAt(normalized.length() - 1);
-            if ((first == '[' && last == ']') || (first == '(' && last == ')') || (first == '{' && last == '}')) {
-                normalized = normalized.substring(1, normalized.length() - 1).trim();
-            }
-        }
-
-        return normalized;
+        return IdentityStore.getOriginalName(victim.getUUID())
+                .map(name -> EliminationRules.matches(weapon.getHoverName().getString(), name))
+                .orElse(false);
     }
 
     private static void summonCosmeticLightning(ServerPlayer victim) {
@@ -200,6 +150,6 @@ public class PlayerDeathHandler {
         recentPlayerParticipation.entrySet().removeIf(entry -> (now - entry.getValue().timestamp()) > PLAYER_PARTICIPATION_WINDOW_MS);
     }
 
-    private record PlayerParticipation(UUID playerUuid, String playerName, long timestamp) {
+    private record PlayerParticipation(UUID playerUuid, boolean named, long timestamp) {
     }
 }

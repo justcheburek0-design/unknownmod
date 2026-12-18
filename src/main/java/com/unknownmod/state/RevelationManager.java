@@ -164,7 +164,7 @@ public final class RevelationManager {
             return false;
         }
 
-        String playerName = victim.getName().getString();
+        String playerName = IdentityStore.getOriginalName(victim.getUUID()).orElse(victim.getName().getString());
         removeReveal(server, state, victim.getUUID(), playerName, true);
         broadcast(server, MessageFormatter.format(
                 config.revelation.messages.eliminated,
@@ -229,7 +229,7 @@ public final class RevelationManager {
                 List<RevelationStateManager.RevealEntry> activeReveals = state.getActiveRevealEntries();
                 state.clearActiveReveal();
                 for (RevelationStateManager.RevealEntry entry : activeReveals) {
-                    entry.getUuid().ifPresent(uuid -> RevealGlowManager.clearReveal(server, uuid));
+                    entry.getUuid().ifPresent(uuid -> clearRevealAppearance(server, uuid));
                 }
                 ProfileApplier.refreshAllOnline(server);
                 queueViewerSyncAll(server);
@@ -389,6 +389,12 @@ public final class RevelationManager {
         return true;
     }
 
+    private static void clearRevealAppearance(MinecraftServer server, UUID uuid) {
+        RevealGlowManager.clearReveal(server, uuid);
+        ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+        if (player != null) player.setCustomName(null);
+    }
+
     private static boolean removeReveal(
             MinecraftServer server,
             RevelationStateManager state,
@@ -400,7 +406,7 @@ public final class RevelationManager {
             return false;
         }
 
-        RevealGlowManager.clearReveal(server, uuid);
+        clearRevealAppearance(server, uuid);
         if (refreshProfiles) {
             ProfileApplier.refreshAllOnline(server);
             queueViewerSyncAll(server);
@@ -435,14 +441,7 @@ public final class RevelationManager {
             }
 
             if (state.removeReveal(uuid)) {
-                RevealGlowManager.clearReveal(server, uuid);
-                
-                // Очищаем custom name при cancel reveal
-                ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-                if (player != null) {
-                    player.setCustomName(null);
-                }
-                
+                clearRevealAppearance(server, uuid);
                 changed = true;
             }
         }
