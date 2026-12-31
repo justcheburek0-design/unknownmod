@@ -5,6 +5,9 @@ import com.unknownmod.config.UnknownConfig;
 import com.unknownmod.mixin.server.ServerGamePacketListenerAccessor;
 import com.unknownmod.state.RevelationManager;
 import com.unknownmod.util.ProfileApplier;
+import com.unknownmod.util.PublicItems;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -57,6 +60,12 @@ public abstract class TabListFilterMixin {
             return playerInfoPacket;
         }
 
+        if (packet instanceof ClientboundSetEquipmentPacket equipment) {
+            return PublicItems.mask(equipment);
+        }
+        if (packet instanceof ClientboundSetEntityDataPacket metadata) {
+            return PublicItems.mask(metadata);
+        }
         if (packet instanceof ClientboundCommandSuggestionsPacket suggestionsPacket) {
             return anonymizeCommandSuggestions(suggestionsPacket);
         }

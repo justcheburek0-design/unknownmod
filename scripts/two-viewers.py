@@ -33,7 +33,7 @@ class Viewer:
         self.name = name
         self.events = []
         self.error = None
-        self.sock = socket.create_connection(('127.0.0.1', port), timeout=20)
+        self.sock = socket.create_connection(('127.0.0.1', port), timeout=50)
         self.stream = self.sock.makefile('rb')
         self.compressed = False
         self.send(0, var(775) + string('localhost') + port.to_bytes(2, 'big') + var(2))
@@ -76,8 +76,12 @@ class Viewer:
         try:
             while True:
                 packet, data = self.recv()
-                if packet == 44:
+                if packet == 11:
+                    self.send(11, bytes.fromhex('41200000'))  # 10 chunks per tick
+                elif packet == 44:
                     self.send(28, data)
+                elif packet == 49:
+                    self.entity_id = int.from_bytes(data[:4], 'big', signed=True)
                 elif packet == 72:
                     self.send(0, var(number(io.BytesIO(data))))
                     self.send(44)
@@ -89,12 +93,13 @@ class Viewer:
                     self.send(12, b'\0')
                 if packet == 24 and not text(io.BytesIO(data)).startswith('voicechat:state'):
                     continue
-                if packet in (24, 68, 69, 70, 82, 121):
+                if packet in (1, 20, 24, 68, 69, 70, 82, 99, 102, 108, 121):
                     self.events.append((packet, data))
         except Exception as exc:
             self.error = exc
 
     def profile(self, target, expected, listed):
+        assert self.error is None, repr(self.error)
         # Read the last ADD for this UUID, including its texture properties and TAB flag.
         for packet, data in reversed(self.events):
             if packet != 70 or not data[0] & 1 or target.id not in data:
@@ -175,6 +180,7 @@ def run():
         b.profile(a, a.name, True)
         a.profile(b, 'JustPlayer', False)
         command('unknown reveal cancel')
+        wait('Revelation cancelled')
         time.sleep(2)
         b.profile(a, 'JustPlayer', False)
         a.profile(a, a.name, False)
@@ -183,10 +189,31 @@ def run():
         command(f'tag {victim} add probe_victim')
         command('gamerule minecraft:keep_inventory true')
 
-        def kill(label, mode):
+        command(f'tp {attacker} {victim}')
+        time.sleep(1)
+        a.events.clear()
+        b.events.clear()
+        command(f'item replace entity {attacker} weapon.mainhand with minecraft:iron_sword[minecraft:custom_name="AshQuartz"]')
+        command('execute at ' + victim + ' run summon minecraft:item ~ ~1 ~ {UUID:[I;1,2,3,4],PickupDelay:32767s,Item:{id:"minecraft:iron_sword",count:1,components:{"minecraft:custom_name":"AshQuartz"}}}')
+        drop_uuid = bytes.fromhex('00000001000000020000000300000004')
+        for _ in range(60):
+            if any(pid == 102 for pid, _ in a.events) and any(pid == 1 and drop_uuid in data for pid, data in a.events):
+                break
+            time.sleep(0.1)
+        time.sleep(0.25)
+        spawned = {number(io.BytesIO(data)) for pid, data in a.events if pid == 1 and drop_uuid in data}
+        print('drop', spawned, 'client errors', a.error, b.error)
+        equipment = [data for pid, data in a.events if pid == 102 and number(io.BytesIO(data)) == b.entity_id]
+        drops = [data for pid, data in a.events if pid == 99 and number(io.BytesIO(data)) in spawned]
+        assert equipment and drops, ('missing public item packets', len(equipment), len(drops))
+        assert all(a.name.encode() not in data for data in equipment + drops), 'public item leaked name'
+        assert any(a.name.encode() in data for pid, data in b.events if pid in (20, 108)), 'owner lost name'
+        print('PUBLIC ITEMS PASS', len(equipment), len(drops), 'owner name retained')
+
+        def kill(label, mode, source=None):
             a.events.clear()
             b.events.clear()
-            command(f'damage {victim} 1000 minecraft:player_attack by {attacker}')
+            command(f'damage {victim} 1000 ' + (source or f'minecraft:player_attack by {attacker}'))
             for _ in range(60):
                 if any(packet == 82 for packet, _ in a.events):
                     break
@@ -202,7 +229,7 @@ def run():
             if label != 'hunt':
                 assert not any(a.name.encode() in data for data in messages), 'hidden victim leaked'
             assert not any(b'WrongName' in data for data in messages), 'custom weapon leaked'
-            assert any(b'death.attack.player' in data for data in messages), 'death notice missing'
+            assert any(b'death.' in data for data in messages), 'death notice missing'
             assert not any(a.name.encode() in data for packet, data in a.events if packet == 68)
 
         command(f'item replace entity {attacker} weapon.mainhand with minecraft:iron_sword[minecraft:custom_name="WrongName"]')
@@ -215,6 +242,24 @@ def run():
         wait('Player restored')
         command(f'item replace entity {attacker} weapon.mainhand with minecraft:iron_sword[minecraft:custom_name="AshQuartz"]')
         kill('named', 'spectator')
+        command('unknown ghost AshQuartz')
+        wait('Player restored')
+        command(f'damage {victim} 2 minecraft:player_attack by {attacker}')
+        wait('Applied 2.0 damage')
+        command(f'item replace entity {attacker} weapon.mainhand with minecraft:stick')
+        time.sleep(1)
+        kill('fall_after_swap', 'spectator', 'minecraft:fall')
+        command('unknown ghost AshQuartz')
+        wait('Player restored')
+        command(f'damage {victim} 2 minecraft:player_attack by {attacker}')
+        wait('Applied 2.0 damage')
+        command(f'item replace entity {attacker} weapon.mainhand with minecraft:iron_sword[minecraft:custom_name="AshQuartz"]')
+        time.sleep(1)
+        kill('late_swap', 'survival', 'minecraft:fall')
+        command(f'damage {victim} 2 minecraft:player_attack by {attacker}')
+        wait('Applied 2.0 damage')
+        time.sleep(16)
+        kill('expired_hit', 'survival', 'minecraft:fall')
         print('DEATH AND RESPAWN PASS')
     finally:
         if proc.poll() is None:
