@@ -19,7 +19,16 @@ Server-first Fabric-мод для эксперимента социальной 
 - Fabric Loader `0.19.3+`
 - Fabric API `0.151.0+26.1.2`
 - Java `25+`
-- Версия мода `4.3`, handshake protocol `1`
+- Версия мода `4.4.0-alpha.3`, handshake protocol `1`.
+- Для голосовой связи: Simple Voice Chat `2.6.22+26.1.2` на сервере и у игроков.
+
+## Установка для теста
+
+1. Установите Fabric API и `unknownmod-4.4.0-alpha.3.jar` в `mods/` сервера Fabric. Для теста на существующем мире сохраните резервную копию мира и `config/unknown/`, затем уберите прежний JAR UnknownMod из `mods/`.
+2. Для игры по сети оставьте `online-mode=true`. При настройке Simple Voice Chat откройте указанный в `voicechat-server.properties` UDP-порт. Для NO NAME отключите группы (`enable_groups=false`) и голосовое взаимодействие режима наблюдателя (`spectator_interaction=false`, `spectator_player_possession=false`).
+3. После старта проверьте `/unknown doctor`. Для проверки голосовой связи нужны клиенты с Simple Voice Chat; настройки выше не заменяют тест слышимости.
+
+Это предварительная сборка: скрытие профилей и имён предметов проверено на уровне пакетов. Внешний вид скинов и плащей под аккаунтами Microsoft и маршрутизация голосового аудио между игроками и призраками пока не подтверждены.
 
 ## Сборка
 
@@ -29,7 +38,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew clean build
 ```
 
-JAR: `build/libs/unknownmod-4.3.jar`.
+JAR: `build/libs/unknownmod-4.4.0-alpha.3.jar`.
 
 Интеграционный smoke-test запускает локальный Fabric-сервер и проверяет старт, mixins, конфиг и регистрацию мода:
 

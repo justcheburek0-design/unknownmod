@@ -162,6 +162,7 @@ def run():
     threading.Thread(target=drain, daemon=True).start()
     try:
         wait('Done (', 55)
+        command('difficulty peaceful')  # Prevent natural mobs from contaminating damage tests.
         command('unknown worldgen status')
         wait('Worldgen full chance')
         a = Viewer('AshQuartz', port)
@@ -271,7 +272,31 @@ def run():
         command(f'damage {victim} 2 minecraft:player_attack by {attacker}')
         wait('Applied 2.0 damage')
         time.sleep(16)
-        kill('expired_hit', 'survival', 'minecraft:fall')
+        kill('expired_hit', 'survival', 'minecraft:generic')
+
+        c = Viewer('CedarVale', port)
+        wait('logged in with entity id')
+        finisher = str(uuid.UUID(bytes=c.id))
+        command(f'item replace entity {finisher} weapon.mainhand with minecraft:iron_sword')
+        command(f'damage {victim} 2 minecraft:player_attack by {attacker}')
+        wait('Applied 2.0 damage')
+        time.sleep(1)
+        kill('third_party_finisher', 'survival', f'minecraft:player_attack by {finisher}')
+        assert c.error is None, repr(c.error)
+
+        command('scoreboard objectives add blocked minecraft.custom:minecraft.damage_blocked_by_shield')
+        command(f'item replace entity {victim} weapon.offhand with minecraft:shield')
+        command(f'tp {victim} 7 -60 7 -90 0')
+        command(f'tp {attacker} 9 -60 7')
+        time.sleep(1)
+        a.send(67, b'\x01\x01\xc2\xb4\x00\x00\x00\x00\x00\x00')  # Offhand, sequence 1, yaw -90, pitch 0
+        time.sleep(1)
+        command(f'damage {victim} 3 minecraft:player_attack by {attacker}')
+        command(f'execute if score {victim} blocked matches 1.. run say CHECK_shield_block')
+        wait('CHECK_shield_block', 4)
+        command(f'item replace entity {victim} weapon.offhand with minecraft:air')
+        time.sleep(1)
+        kill('fall_after_block', 'survival', 'minecraft:fall')
         print('DEATH AND RESPAWN PASS')
     finally:
         if proc.poll() is None:
