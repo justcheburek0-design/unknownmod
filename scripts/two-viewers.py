@@ -189,21 +189,33 @@ def run():
         command(f'tag {victim} add probe_victim')
         command('gamerule minecraft:keep_inventory true')
 
-        command(f'tp {attacker} {victim}')
-        time.sleep(1)
+        # Establish entity tracking before testing a change in the main-hand slot.
+        def equipment_updates():
+            return [data for pid, data in a.events if pid == 102
+                    and number(io.BytesIO(data)) == b.entity_id]
+
+        command(f'tp {victim} 7 -60 7')
+        command(f'tp {attacker} 9 -60 7')
+        command(f'item replace entity {attacker} weapon.mainhand with minecraft:stick')
+        for _ in range(100):
+            if equipment_updates():
+                break
+            time.sleep(0.1)
+        assert equipment_updates(), 'observer not tracking attacker equipment before sword test'
+        print('CONTROL: observer received equipment for', b.entity_id)
         a.events.clear()
         b.events.clear()
         command(f'item replace entity {attacker} weapon.mainhand with minecraft:iron_sword[minecraft:custom_name="AshQuartz"]')
         command('execute at ' + victim + ' run summon minecraft:item ~ ~1 ~ {UUID:[I;1,2,3,4],PickupDelay:32767s,Item:{id:"minecraft:iron_sword",count:1,components:{"minecraft:custom_name":"AshQuartz"}}}')
         drop_uuid = bytes.fromhex('00000001000000020000000300000004')
         for _ in range(60):
-            if any(pid == 102 for pid, _ in a.events) and any(pid == 1 and drop_uuid in data for pid, data in a.events):
+            if equipment_updates() and any(pid == 1 and drop_uuid in data for pid, data in a.events):
                 break
             time.sleep(0.1)
         time.sleep(0.25)
         spawned = {number(io.BytesIO(data)) for pid, data in a.events if pid == 1 and drop_uuid in data}
         print('drop', spawned, 'client errors', a.error, b.error)
-        equipment = [data for pid, data in a.events if pid == 102 and number(io.BytesIO(data)) == b.entity_id]
+        equipment = equipment_updates()
         drops = [data for pid, data in a.events if pid == 99 and number(io.BytesIO(data)) in spawned]
         assert equipment and drops, ('missing public item packets', len(equipment), len(drops))
         assert all(a.name.encode() not in data for data in equipment + drops), 'public item leaked name'
