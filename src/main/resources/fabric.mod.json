@@ -9,6 +9,9 @@
   "license": "CC0-1.0",
   "environment": "*",
   "entrypoints": {
+    "voicechat": [
+      "com.unknownmod.voice.GhostVoicePlugin"
+    ],
     "client": [
       "com.unknownmod.client.UnknownModClient"
     ],

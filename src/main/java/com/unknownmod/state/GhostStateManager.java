@@ -17,6 +17,8 @@ import java.util.Set;
 import java.util.UUID;
 
 public class GhostStateManager extends SavedData {
+    // Voice chat routes packets on its own thread. Never access SavedData there.
+    private static volatile Set<UUID> voiceGhosts = Set.of();
     private final Set<UUID> ghosts;
 
     public static final Codec<GhostStateManager> CODEC = RecordCodecBuilder.create(instance ->
@@ -50,14 +52,30 @@ public class GhostStateManager extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
+    public static void loadVoiceGhosts(MinecraftServer server) {
+        voiceGhosts = Set.copyOf(getServerState(server).ghosts);
+    }
+
+    public static void clearVoiceGhosts() {
+        voiceGhosts = Set.of();
+    }
+
+    public static boolean sameVoiceGroup(UUID sender, UUID receiver) {
+        Set<UUID> snapshot = voiceGhosts;
+        return snapshot.contains(sender) == snapshot.contains(receiver);
+    }
+
     public void addGhost(UUID uuid) {
-        ghosts.add(uuid);
+        if (ghosts.add(uuid)) {
+            voiceGhosts = Set.copyOf(ghosts);
+        }
         setDirty();
     }
 
     public boolean removeGhost(UUID uuid) {
         boolean removed = ghosts.remove(uuid);
         if (removed) {
+            voiceGhosts = Set.copyOf(ghosts);
             setDirty();
         }
         return removed;

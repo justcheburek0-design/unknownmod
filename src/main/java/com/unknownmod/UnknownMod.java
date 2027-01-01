@@ -67,6 +67,8 @@ public class UnknownMod implements ModInitializer {
             }
         });
         ChunkOverrideGenerator.register();
+        ServerLifecycleEvents.SERVER_STARTED.register(GhostStateManager::loadVoiceGhosts);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> GhostStateManager.clearVoiceGhosts());
 
         // Clean up ServerContextHolder when server stops to prevent stale references on reload
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {

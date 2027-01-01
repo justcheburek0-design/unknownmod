@@ -2,7 +2,6 @@ package com.unknownmod.state;
 
 import com.unknownmod.config.ConfigManager;
 import com.unknownmod.config.UnknownConfig;
-import com.unknownmod.util.AppearanceSyncManager;
 import com.unknownmod.util.DebugMessenger;
 import com.unknownmod.util.MessageFormatter;
 import com.unknownmod.util.ProfileApplier;
@@ -232,7 +231,6 @@ public final class RevelationManager {
                     entry.getUuid().ifPresent(uuid -> clearRevealAppearance(server, uuid));
                 }
                 ProfileApplier.refreshAllOnline(server);
-                queueViewerSyncAll(server);
                 DebugMessenger.debug(server, "Revelation disabled in config; active reveals cleared.");
             }
             return;
@@ -311,7 +309,6 @@ public final class RevelationManager {
 
         if (stateChanged) {
             ProfileApplier.refreshAllOnline(server);
-            queueViewerSyncAll(server);
         }
 
         if (state.getNextRevealAtMillis() <= 0L) {
@@ -380,7 +377,6 @@ public final class RevelationManager {
         long now = System.currentTimeMillis();
         state.setActiveReveal(target.getUUID(), originalName, now + durationMillis(config));
         ProfileApplier.refreshAllOnline(server);
-        queueViewerSyncAll(server);
 
         broadcast(server, MessageFormatter.format(config.revelation.messages.revealTitle));
         broadcast(server, MessageFormatter.format(config.revelation.messages.revealSubtitle, "player", originalName));
@@ -409,7 +405,6 @@ public final class RevelationManager {
         clearRevealAppearance(server, uuid);
         if (refreshProfiles) {
             ProfileApplier.refreshAllOnline(server);
-            queueViewerSyncAll(server);
         }
         DebugMessenger.debug(server, "Reveal cleared for " + playerName + ".");
         return true;
@@ -456,7 +451,6 @@ public final class RevelationManager {
         }
 
         ProfileApplier.refreshAllOnline(server);
-        queueViewerSyncAll(server);
 
         String playerNamesText = playerNames.isEmpty() ? "unknown" : String.join(", ", playerNames);
         broadcast(server, MessageFormatter.format(ConfigManager.getConfig().revelation.messages.cancelTitle));
@@ -493,16 +487,6 @@ public final class RevelationManager {
     private static void broadcast(MinecraftServer server, MutableComponent text) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.sendSystemMessage(text, false);
-        }
-    }
-
-    private static void queueViewerSyncAll(MinecraftServer server) {
-        if (server == null) {
-            return;
-        }
-
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            AppearanceSyncManager.queueViewerSync(player);
         }
     }
 

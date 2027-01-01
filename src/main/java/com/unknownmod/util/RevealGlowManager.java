@@ -8,7 +8,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
 
 import java.util.HashSet;
 import java.util.UUID;
@@ -42,10 +41,10 @@ public final class RevealGlowManager {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             String scoreHolder = player.getScoreboardName();
             if (revealedUuids.contains(player.getUUID())) {
-                assignToTeam(server, scoreboard, revealTeam, scoreHolder);
+                assignToTeam(scoreboard, revealTeam, scoreHolder);
                 player.setGlowingTag(true);
             } else {
-                assignToTeam(server, scoreboard, hiddenTeam, scoreHolder);
+                assignToTeam(scoreboard, hiddenTeam, scoreHolder);
                 player.setGlowingTag(false);
             }
         }
@@ -64,7 +63,7 @@ public final class RevealGlowManager {
         if (revealTeam == null) {
             return;
         }
-        assignToTeam(server, scoreboard, revealTeam, player.getScoreboardName());
+        assignToTeam(scoreboard, revealTeam, player.getScoreboardName());
         player.setGlowingTag(true);
     }
 
@@ -79,38 +78,14 @@ public final class RevealGlowManager {
         Scoreboard scoreboard = server.getScoreboard();
         PlayerTeam hiddenTeam = ensureTeam(scoreboard, HIDDEN_TEAM_NAME, Team.Visibility.NEVER, ChatFormatting.WHITE);
         if (hiddenTeam != null) {
-            assignToTeam(server, scoreboard, hiddenTeam, player.getScoreboardName());
+            assignToTeam(scoreboard, hiddenTeam, player.getScoreboardName());
         }
         player.setGlowingTag(false);
     }
 
-    private static void removeFromTeam(Scoreboard scoreboard, PlayerTeam targetTeam, String scoreHolder) {
-        PlayerTeam currentTeam = scoreboard.getPlayersTeam(scoreHolder);
-        if (currentTeam == targetTeam) {
-            scoreboard.removePlayerFromTeam(scoreHolder, targetTeam);
-        }
-    }
-
-    private static void assignToTeam(MinecraftServer server, Scoreboard scoreboard, PlayerTeam targetTeam, String scoreHolder) {
-        PlayerTeam currentTeam = scoreboard.getPlayersTeam(scoreHolder);
-        if (currentTeam != null && currentTeam != targetTeam) {
-            scoreboard.removePlayerFromTeam(scoreHolder, currentTeam);
-            if (server != null) {
-                server.getPlayerList().broadcastAll(
-                        ClientboundSetPlayerTeamPacket.createPlayerPacket(
-                                currentTeam,
-                                scoreHolder,
-                                ClientboundSetPlayerTeamPacket.Action.REMOVE
-                        )
-                );
-            }
-        }
-        if (currentTeam != targetTeam) {
+    private static void assignToTeam(Scoreboard scoreboard, PlayerTeam targetTeam, String scoreHolder) {
+        if (scoreboard.getPlayersTeam(scoreHolder) != targetTeam) {
             scoreboard.addPlayerToTeam(scoreHolder, targetTeam);
-            // Broadcast team change immediately to all online players
-            if (server != null) {
-                broadcastTeamChange(server, targetTeam);
-            }
         }
     }
 
@@ -124,13 +99,5 @@ public final class RevealGlowManager {
         team.setNameTagVisibility(nameTagVisibility);
         team.setColor(color);
         return team;
-    }
-
-    private static void broadcastTeamChange(MinecraftServer server, PlayerTeam team) {
-        server.getPlayerList().broadcastAll(ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(team, false));
-    }
-
-    private static void broadcastTeamRemove(MinecraftServer server, PlayerTeam team) {
-        server.getPlayerList().broadcastAll(ClientboundSetPlayerTeamPacket.createRemovePacket(team));
     }
 }

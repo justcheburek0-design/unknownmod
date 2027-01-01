@@ -19,16 +19,16 @@ Server-first Fabric-мод для эксперимента социальной 
 - Fabric Loader `0.19.3+`
 - Fabric API `0.151.0+26.1.2`
 - Java `25+`
-- Версия мода `4.4.0-alpha.3`, handshake protocol `1`.
+- Версия мода `4.4.0`, handshake protocol `1`.
 - Для голосовой связи: Simple Voice Chat `2.6.22+26.1.2` на сервере и у игроков.
 
-## Установка для теста
+## Установка
 
-1. Установите Fabric API и `unknownmod-4.4.0-alpha.3.jar` в `mods/` сервера Fabric. Для теста на существующем мире сохраните резервную копию мира и `config/unknown/`, затем уберите прежний JAR UnknownMod из `mods/`.
-2. Для игры по сети оставьте `online-mode=true`. При настройке Simple Voice Chat откройте указанный в `voicechat-server.properties` UDP-порт. Для NO NAME отключите группы (`enable_groups=false`) и голосовое взаимодействие режима наблюдателя (`spectator_interaction=false`, `spectator_player_possession=false`).
-3. После старта проверьте `/unknown doctor`. Для проверки голосовой связи нужны клиенты с Simple Voice Chat; настройки выше не заменяют тест слышимости.
+1. Установите Fabric API и `unknownmod-4.4.0.jar` в `mods/` сервера Fabric. При обновлении сохраните резервную копию мира и `config/unknown/`, затем уберите прежний JAR UnknownMod из `mods/`.
+2. Для игры по сети оставьте `online-mode=true`. В Simple Voice Chat откройте UDP-порт из `voicechat-server.properties`, отключите группы (`enable_groups=false`) и голосовое взаимодействие режима наблюдателя (`spectator_interaction=false`, `spectator_player_possession=false`).
+3. После старта проверьте `/unknown doctor`. Живые игроки и выбывшие призраки общаются только внутри своей группы и только в пределах дистанции слышимости.
 
-Это предварительная сборка: скрытие профилей и имён предметов проверено на уровне пакетов. Внешний вид скинов и плащей под аккаунтами Microsoft и маршрутизация голосового аудио между игроками и призраками пока не подтверждены.
+Переходы скина и плаща проверены в мире на двух графических клиентах с подписанными текстурами Mojang. Вход под аккаунтами Microsoft и публичная сеть не входили в локальную приёмку.
 
 ## Сборка
 
@@ -38,7 +38,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew clean build
 ```
 
-JAR: `build/libs/unknownmod-4.4.0-alpha.3.jar`.
+JAR: `build/libs/unknownmod-4.4.0.jar`.
 
 Интеграционный smoke-test запускает локальный Fabric-сервер и проверяет старт, mixins, конфиг и регистрацию мода:
 
@@ -91,8 +91,9 @@ Handshake отправляется только когда `client.required: tru
 | `/unknown doctor` | Версия, protocol, client-required, online, identity count, active reveals |
 | `/unknown inspect <player>` | UUID, reveal, ghost и bypass конкретного игрока |
 | `/unknown reload` | Безопасная перезагрузка config/worldgen |
-| `/unknown reveal <player>` | Ручной reveal по существующим правилам |
-| `/unknown cancel [player]` | Отмена reveal |
+| `/unknown reveal player <player>` | Раскрыть выбранного игрока |
+| `/unknown reveal cancel` | Завершить активное раскрытие |
+| `/unknown ghost <player>` | Перевести игрока в наблюдатели или вернуть в игру |
 | `/unknown bypass add/remove/list` | Управление клиентским bypass |
 | `/unknown nickname <value>` | Общий анонимный ник |
 | `/unknown skin <value>` | Общий анонимный скин |

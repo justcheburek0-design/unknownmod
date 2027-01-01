@@ -6,7 +6,7 @@
   "mixins": [
     "PlayerManagerMixin",
     "DeathMessageMixin",
-    "PlayerManagerAccessor",
+
     "ChunkMapAccessor",
     "ServerLoginNetworkHandlerMixin",
     "ServerPlayNetworkHandlerMixin",

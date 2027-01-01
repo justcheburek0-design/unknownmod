@@ -298,6 +298,27 @@ def run():
         time.sleep(1)
         kill('fall_after_block', 'survival', 'minecraft:fall')
         print('DEATH AND RESPAWN PASS')
+
+        command('unknown ghost AshQuartz')
+        command('execute if entity @a[tag=probe_victim,gamemode=spectator] run say CHECK_ghost_before_rejoin')
+        wait('CHECK_ghost_before_rejoin', 4)
+        # Save survival in vanilla player data so the reconnect also tests UnknownMod's persisted state.
+        command('gamemode survival @a[tag=probe_victim]')
+        command('execute if entity @a[tag=probe_victim,gamemode=survival] run say CHECK_forced_survival')
+        wait('CHECK_forced_survival', 4)
+        a.sock.shutdown(socket.SHUT_RDWR)
+        a.sock.close()
+        wait('lost connection:', 5)
+        a = Viewer('AshQuartz', port)
+        assert str(uuid.UUID(bytes=a.id)) == victim
+        wait('logged in with entity id')
+        command('execute if entity @a[tag=probe_victim,gamemode=spectator] run say CHECK_ghost_after_rejoin')
+        wait('CHECK_ghost_after_rejoin', 5)
+        command('unknown ghost AshQuartz')
+        wait('Player restored', 5)
+        command('execute if entity @a[tag=probe_victim,gamemode=survival] run say CHECK_ghost_restored')
+        wait('CHECK_ghost_restored', 5)
+        print('GHOST REJOIN PASS')
     finally:
         if proc.poll() is None:
             command('stop')
